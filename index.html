@@ -583,7 +583,7 @@ var calCursor = new Date(); calCursor.setDate(1);
 
 function defaultState(){
   return { version:1, theme:"auto", exams:[], tasks:[], sessions:[],
-           settings:{ focusMin:25, breakMin:5, dailyGoal:4, remind:true, lateNoteDate:"", eggNoteIdx:-1, installTipDismissed:false, punchTotal:0, punchSound:true } };
+           settings:{ focusMin:25, breakMin:5, dailyGoal:4, remind:true, lateNoteDate:"", eggNoteIdx:-1, installTipDismissed:false, punchTotal:0, punchSound:true, newYearNoteShown:false } };
 }
 function loadState(){
   try{
@@ -604,6 +604,7 @@ function loadState(){
       d.settings.installTipDismissed = s.settings.installTipDismissed === true;
       d.settings.punchTotal = clampInt(s.settings.punchTotal, 0, 1000000, 0);
       d.settings.punchSound = s.settings.punchSound !== false;
+      d.settings.newYearNoteShown = s.settings.newYearNoteShown === true;
       d.settings.dailyGoal = clampInt(s.settings.dailyGoal, 1, 12, 4);
       d.settings.remind = s.settings.remind !== false;
     }
@@ -800,6 +801,24 @@ function maybeLateNightNote(now){
   state.settings.lateNoteDate = key;
   saveState();
   toast("太晚啦，学完这一轮就休息。", 3600);
+  return true;
+}
+/* 跨年小纸条：2027-01-01 00:00 至 2027-01-03 23:59 窗口内首次打开弹一次 */
+var priorityNoteShown = false;
+function maybeNewYearNote(now){
+  now = now || new Date();
+  if(state.settings.newYearNoteShown) return false;
+  var start = new Date(2027, 0, 1, 0, 0, 0, 0);
+  var end = new Date(2027, 0, 3, 23, 59, 59, 999);
+  if(now < start || now > end) return false;
+  state.settings.newYearNoteShown = true;
+  priorityNoteShown = true;
+  saveState();
+  openSheet("给你留了一句话",
+    '<div class="egg-note"><p>宝宝，新年快乐。</p>' +
+    '<p>新的一年，学累了就打我出气，打完我们继续慢慢来。</p>' +
+    '<p class="egg-sign">——你的宝宝</p></div>',
+    [{ label:"收好啦", onClick:closeSheet }]);
   return true;
 }
 
@@ -1641,6 +1660,7 @@ function isStandalone(){
 }
 function maybeInstallTip(){
   try{
+    if(priorityNoteShown) return;
     if(state.settings.installTipDismissed || isStandalone()) return;
     var ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
     var isIOS = /iPhone|iPad|iPod/.test(ua);
@@ -1668,7 +1688,7 @@ function maybeInstallTip(){
   var hide = function(){ splash.classList.add("sp-out"); };
   splash.addEventListener("pointerdown", hide);
   setTimeout(hide, 1650);
-  setTimeout(function(){ maybeLateNightNote(); }, 1850);
+  setTimeout(function(){ if(!maybeNewYearNote()) maybeLateNightNote(); }, 1850);
   scheduleCloudSync();
   carryOver();
   applyTheme();
