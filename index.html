@@ -43,7 +43,7 @@ input,select,textarea{font:inherit;color:var(--text)}
 @media (prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important}}
 /* 顶栏与布局 */
 .topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 20px 8px;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--hairline)}
-.tb-brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.tb-brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;letter-spacing:-.02em;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .tb-mark{width:28px;height:28px;border-radius:8px;background:linear-gradient(145deg,#5E5CE6,#32ADE6);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
 .tb-date{font-size:13px;color:var(--secondary)}
 main{max-width:640px;margin:0 auto;padding:4px 16px 28px}
@@ -164,6 +164,9 @@ main{max-width:640px;margin:0 auto;padding:4px 16px 28px}
 .sheet-btns .btn{flex:1}
 #toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:150;background:rgba(28,28,30,.92);color:#fff;font-size:15px;font-weight:600;padding:11px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:all .3s;max-width:88vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+.egg-note{font-size:16px;line-height:1.9;color:var(--text);padding:2px 2px 2px}
+.egg-note p{margin:0 0 12px}
+.egg-sign{text-align:right;color:var(--secondary);margin:0!important}
 </style>
 </head>
 <body>
@@ -177,7 +180,7 @@ main{max-width:640px;margin:0 auto;padding:4px 16px 28px}
 </div>
 
 <header class="topbar">
-  <div class="tb-brand"><span class="tb-mark"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>StudyOS</div>
+  <div class="tb-brand" id="brandMark" role="button" aria-label="StudyOS"><span class="tb-mark"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>StudyOS</div>
   <div class="tb-date" id="tbDate"></div>
 </header>
 
@@ -298,7 +301,7 @@ var calCursor = new Date(); calCursor.setDate(1);
 
 function defaultState(){
   return { version:1, theme:"auto", exams:[], tasks:[], sessions:[],
-           settings:{ focusMin:25, breakMin:5 } };
+           settings:{ focusMin:25, breakMin:5, lateNoteDate:"" } };
 }
 function loadState(){
   try{
@@ -314,6 +317,7 @@ function loadState(){
     if(s.settings){
       d.settings.focusMin = clampInt(s.settings.focusMin, 1, 180, 25);
       d.settings.breakMin = clampInt(s.settings.breakMin, 1, 60, 5);
+      d.settings.lateNoteDate = /^\d{4}-\d{2}-\d{2}$/.test(s.settings.lateNoteDate || "") ? s.settings.lateNoteDate : "";
     }
     return d;
   }catch(e){ return defaultState(); }
@@ -350,10 +354,59 @@ function fmtDateCN(key){
 }
 function $(id){ return document.getElementById(id); }
 var toastTimer = null;
-function toast(msg){
+function toast(msg, ms){
   var t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2200);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, ms || 2200);
+}
+
+/* ---------- 小彩蛋 ---------- */
+var ENCOURAGEMENTS = [
+  "这一轮很稳，休息一下。",
+  "又完成一块，慢慢来。",
+  "做得很好，先喝口水。",
+  "这一轮算数，我都记着呢。",
+  "不用赶，稳稳地往前走。",
+  "累了就靠一会儿，不急。",
+  "又靠近目标一点点啦。",
+  "这一轮辛苦啦，放松一下眼睛。",
+  "休息的时候，可以想想开心的事。",
+  "你认真起来的样子，很好看。"
+];
+var lastEncouragement = -1;
+function nextEncouragement(){
+  var i;
+  do { i = Math.floor(Math.random() * ENCOURAGEMENTS.length); }
+  while (ENCOURAGEMENTS.length > 1 && i === lastEncouragement);
+  lastEncouragement = i;
+  return ENCOURAGEMENTS[i];
+}
+var brandTaps = [];
+function brandTap(now){
+  now = now || Date.now();
+  brandTaps = brandTaps.filter(function(t){ return now - t < 2500; });
+  brandTaps.push(now);
+  if(brandTaps.length >= 5){
+    brandTaps = [];
+    openSheet("给你留了一句话",
+      '<div class="egg-note"><p>雅萍：</p>' +
+      '<p>这个小软件陪你学习的时候，也算我陪着你。</p>' +
+      '<p>累了就休息，不用一直很厉害，慢慢来就好。</p>' +
+      '<p class="egg-sign">—— 海星</p></div>',
+      [{ label:"收好啦", onClick:closeSheet }]);
+    return true;
+  }
+  return false;
+}
+function maybeLateNightNote(now){
+  now = now || new Date();
+  if(now.getHours() < 23) return false;
+  var key = dateKey(now);
+  if(state.settings.lateNoteDate === key) return false;
+  state.settings.lateNoteDate = key;
+  saveState();
+  toast("太晚啦，学完这一轮就休息。", 3600);
+  return true;
 }
 
 /* 未完成任务顺延到今天 */
@@ -634,7 +687,7 @@ function completeTimer(){
     state.sessions.push({ id:uid(), date:todayKey(), minutes:state.settings.focusMin,
                           distractions:timer.distractions, endedAt:Date.now() });
     saveState();
-    toast("这一轮完成了，休息一下");
+    toast(nextEncouragement(), 3200);
     timer.mode = "break";
   } else {
     toast("休息结束，开始下一轮");
@@ -729,6 +782,7 @@ function importData(file){
 
 /* ---------- 事件绑定 ---------- */
 function bindEvents(){
+  $("brandMark").addEventListener("click", function(){ brandTap(); });
   Array.prototype.forEach.call($("tabbar").children, function(tab){
     tab.addEventListener("click", function(){
       Array.prototype.forEach.call($("tabbar").children, function(t){ t.classList.remove("on"); });
@@ -801,6 +855,7 @@ function bindEvents(){
   var hide = function(){ splash.classList.add("hide"); };
   splash.addEventListener("click", hide);
   setTimeout(hide, 1450);
+  setTimeout(function(){ maybeLateNightNote(); }, 1700);
   carryOver();
   applyTheme();
   bindEvents();
