@@ -301,7 +301,7 @@ var calCursor = new Date(); calCursor.setDate(1);
 
 function defaultState(){
   return { version:1, theme:"auto", exams:[], tasks:[], sessions:[],
-           settings:{ focusMin:25, breakMin:5, lateNoteDate:"" } };
+           settings:{ focusMin:25, breakMin:5, lateNoteDate:"", eggNoteIdx:-1 } };
 }
 function loadState(){
   try{
@@ -318,6 +318,7 @@ function loadState(){
       d.settings.focusMin = clampInt(s.settings.focusMin, 1, 180, 25);
       d.settings.breakMin = clampInt(s.settings.breakMin, 1, 60, 5);
       d.settings.lateNoteDate = /^\d{4}-\d{2}-\d{2}$/.test(s.settings.lateNoteDate || "") ? s.settings.lateNoteDate : "";
+      d.settings.eggNoteIdx = Number.isInteger(s.settings.eggNoteIdx) ? s.settings.eggNoteIdx : -1;
     }
     return d;
   }catch(e){ return defaultState(); }
@@ -381,6 +382,20 @@ function nextEncouragement(){
   lastEncouragement = i;
   return ENCOURAGEMENTS[i];
 }
+var EGG_NOTES = [
+  "这个小软件陪你学习的时候，也算我陪着你。</p><p>你认真努力的样子，我一直都看在眼里。累了就休息，不用一直很厉害，也不用什么都自己扛。</p><p>慢慢来，我陪你一起往前走。",
+  "今天也辛苦啦。学不进去的时候就歇一会儿，我不会催你，只会陪你。",
+  "你不用跟任何人比。按你的节奏来，就已经很好了。",
+  "想我的时候就点开看看。看完继续学，我在这儿。",
+  "累了就靠一会儿。休息不是偷懒，是为了走得更远。",
+  "你认真起来的样子，真的很好看。这句我只说给你听。",
+  "今天有没有好好吃饭？学习重要，你更重要。",
+  "遇到不会的别急。慢慢拆，一块一块来，我陪你。",
+  "不管今天学了多少，都算数。别对自己太苛刻。",
+  "深夜就别硬撑了。睡个好觉，明天我还在。",
+  "你往前走的每一步，我都为你高兴。",
+  "这个小软件是我给你留的小角落。想我了，就来这里坐坐。"
+];
 var brandTaps = [];
 function brandTap(now){
   now = now || Date.now();
@@ -388,11 +403,13 @@ function brandTap(now){
   brandTaps.push(now);
   if(brandTaps.length >= 5){
     brandTaps = [];
+    var ni;
+    do { ni = Math.floor(Math.random() * EGG_NOTES.length); }
+    while (EGG_NOTES.length > 1 && ni === state.settings.eggNoteIdx);
+    state.settings.eggNoteIdx = ni;
+    saveState();
     openSheet("给你留了一句话",
-      '<div class="egg-note"><p>宝宝：</p>' +
-      '<p>这个小软件陪你学习的时候，也算我陪着你。</p>' +
-      '<p>你认真努力的样子，我一直都看在眼里。累了就休息，不用一直很厉害，也不用什么都自己扛。</p>' +
-      '<p>慢慢来，我陪你一起往前走。</p>' +
+      '<div class="egg-note"><p>宝宝：</p><p>' + EGG_NOTES[ni] + '</p>' +
       '<p class="egg-sign">—— 你的宝宝</p></div>',
       [{ label:"收好啦", onClick:closeSheet }]);
     return true;
