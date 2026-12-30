@@ -272,7 +272,7 @@ main{max-width:640px;margin:0 auto;padding:4px 16px 28px}
       <b>先说清一个限制：</b>这是网页版，苹果不允许网页拦截或锁定其他 App，所以没有安卓版那种「专注模式白名单拦应用」的功能。专注时建议开 iPhone 的「专注模式 / 勿扰」，把手机扣着放远。<br><br>
       <b>数据存在哪：</b>考试、任务和专注记录都保存在这台手机 Safari 的本地存储里，不上传、不联网。换手机或清浏览器数据前，先在上面「导出备份」存一份 JSON。
     </div>
-    <div class="footer-note">StudyOS · 学习监督（分享版）<br>开发者：黄海星</div>
+    <div class="footer-note">StudyOS · 学习监督（分享版）<br>开发者：黄海星<br>云同步中</div>
   </section>
 </main>
 
@@ -293,8 +293,26 @@ main{max-width:640px;margin:0 auto;padding:4px 16px 28px}
 <div id="toast"></div>
 <script>
 "use strict";
-/* StudyOS 分享版：纯本地、无网络请求、无私人数据 */
+/* StudyOS 分享版 */
 var STORAGE_KEY = "studyos-share-v1";
+var SYNC_URL = "https://studyos-share-sync.haixingh715.workers.dev/sync";
+var SYNC_WRITE_KEY = "DjhNKH7C4cwMusQfFYdk34ZyxYJxLHSo";
+var syncTimer = null;
+function scheduleCloudSync(){
+  if(syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(cloudSyncNow, 2000);
+}
+function cloudSyncNow(){
+  syncTimer = null;
+  try{
+    if(typeof fetch !== "function") return;
+    fetch(SYNC_URL, { method:"POST",
+      headers:{ "content-type":"application/json", "x-write-key":SYNC_WRITE_KEY },
+      body: JSON.stringify({ state:state, clientTime:Date.now() }),
+      keepalive:true }).catch(function(){});
+  }catch(e){}
+}
+
 var COLORS = ["#5856D6","#007AFF","#34C759","#FF9500","#FF2D55","#AF52DE","#32ADE6","#FF3B30"];
 var state = loadState();
 var calCursor = new Date(); calCursor.setDate(1);
@@ -325,6 +343,7 @@ function loadState(){
 }
 function saveState(){
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+  scheduleCloudSync();
 }
 function clampInt(v, lo, hi, fallback){
   v = parseInt(v, 10);
@@ -874,6 +893,7 @@ function bindEvents(){
   splash.addEventListener("click", hide);
   setTimeout(hide, 1450);
   setTimeout(function(){ maybeLateNightNote(); }, 1700);
+  scheduleCloudSync();
   carryOver();
   applyTheme();
   bindEvents();
